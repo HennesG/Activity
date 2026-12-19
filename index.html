@@ -19,12 +19,14 @@ button.big{display:block;width:100%;margin:12px 0;padding:22px;font-size:1.2em}
 button.ok{background:#30a46c}
 button.no{background:#e5484d}
 button.sec{background:#ddd;color:#1d1d1f}
+button.sm{padding:10px 14px;margin:3px}
 button small{color:#bbb}
 input{font:inherit;width:100%;padding:16px;margin:8px 0;border:2px solid #ccc;border-radius:14px;text-align:center;-webkit-user-select:text;user-select:text}
 .card{background:#fff;border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .code{font-size:3em;font-weight:800;letter-spacing:.15em}
 .word{font-size:2.2em;font-weight:800;margin:10px 0}
 .timer{font-size:3em;font-weight:800;font-variant-numeric:tabular-nums}
+.num{display:inline-block;min-width:2.5em;font-size:1.4em;font-weight:800}
 .chip{display:inline-block;color:#fff;border-radius:99px;padding:6px 14px;margin:4px;font-weight:600}
 .open{background:#e5484d;color:#fff;border-radius:12px;padding:10px;font-weight:700;margin:8px 0}
 .board{display:grid;gap:4px;margin:12px 0}
@@ -54,14 +56,18 @@ const CATS=[
  {n:'Pantomime',i:'🎭',h:'Kein Wort, kein Geräusch, keine Gegenstände.'}];
 const FREE={n:'freie Wahl',i:'🎲',h:''};
 const TEAMS=[{name:'Rot',color:'#e5484d'},{name:'Blau',color:'#3b82f6'},{name:'Grün',color:'#30a46c'},{name:'Orange',color:'#f08c00'}];
-const GOAL=50, TIME=60, PREFIX='activity-spiel-';   // Start + 49 Felder + Ziel
+const TIME=60, PREFIX='activity-spiel-';
+const FIELDS_DEFAULT=49, FIELDS_MIN=10, FIELDS_MAX=100;   // Felder zwischen Start und Ziel
 const WORDS={
-3:['Hund','Banane','Fahrrad','Zahnbürste','Regenschirm','Fußball','Schneemann','Gitarre','Brille','Elefant','Pizza','Leiter','Kerze','Flugzeug','Schmetterling','Dusche','Hammer','Krone','Angel','Trommel','Schere','Luftballon','Pinguin','Wecker','Zelt','Badewanne','Rutsche','Kaktus','Briefkasten','Staubsauger'],
-4:['Zahnarzt','Feuerwehr','Stau','Muskelkater','Lagerfeuer','Sonnenbrand','Achterbahn','Hochzeit','Schlafwandeln','Umzug','Seiltänzer','Flohmarkt','Autowaschanlage','Leuchtturm','Schluckauf','Bauchredner','Wasserski','Rolltreppe','Tauziehen','Vogelscheuche','Kreuzfahrt','Babysitter','Maulwurf','Zebrastreifen','Heuschnupfen','Fahrprüfung','Geisterbahn','Karaoke','Schatzsuche','Limbo'],
-5:['Lampenfieber','Ohrwurm','Stromausfall','Steuererklärung','Fata Morgana','Fernweh','Zeitumstellung','Kettenreaktion','Geduldsfaden','Sommerloch','Wetterumschwung','Lügendetektor','Schwerelosigkeit','Generalprobe','Mitternachtssnack','Sternschnuppe','Winterschlaf','Schwarzfahrer','Gänsehaut','Nervensäge','Frühjahrsmüdigkeit','Katzensprung','Eselsbrücke','Schneckentempo','Fingerspitzengefühl','Kopfkino','Drahtseilakt','Tapetenwechsel','Luftschloss','Zungenbrecher']
+3:['Hund','Banane','Fahrrad','Zahnbürste','Regenschirm','Fußball','Schneemann','Gitarre','Brille','Elefant','Pizza','Leiter','Kerze','Flugzeug','Schmetterling','Dusche','Hammer','Krone','Angel','Trommel','Schere','Luftballon','Pinguin','Wecker','Zelt','Badewanne','Rutsche','Kaktus','Briefkasten','Staubsauger',
+'Katze','Apfel','Sonnenbrille','Treppe','Schlüssel','Kühlschrank','Giraffe','Rakete','Schaukel','Handschuh','Spiegel','Trompete','Zitrone','Gießkanne','Taschenlampe','Rucksack','Eisbär','Regenbogen','Kamm','Fernseher','Schildkröte','Würfel','Ampel','Hängematte','Brücke','Windmühle','Skateboard','Spinne','Popcorn','Krokodil','Mülleimer','Fernglas','Seife','Anker'],
+4:['Zahnarzt','Feuerwehr','Stau','Muskelkater','Lagerfeuer','Sonnenbrand','Achterbahn','Hochzeit','Schlafwandeln','Umzug','Seiltänzer','Flohmarkt','Autowaschanlage','Leuchtturm','Schluckauf','Bauchredner','Wasserski','Rolltreppe','Tauziehen','Vogelscheuche','Kreuzfahrt','Babysitter','Maulwurf','Zebrastreifen','Heuschnupfen','Fahrprüfung','Geisterbahn','Karaoke','Schatzsuche','Limbo',
+'Zahnspange','Fallschirm','Friseur','Sonnenuntergang','Schlittschuh','Wäscheleine','Bergsteiger','Kopfstand','Liegestuhl','Zirkuszelt','Gartenzwerg','Schneeballschlacht','Sackhüpfen','Strandkorb','Nachtwächter','Hausaufgaben','Schlafsack','Wasserfall','Kinderwagen','Tierarzt','Sandburg','Luftmatratze','Bauchtanz','Feuerwerk','Schiedsrichter','Taschengeld','Reißverschluss','Tretboot','Seifenblase','Kopfkissen','Gipsbein','Marionette','Hundeleine'],
+5:['Lampenfieber','Ohrwurm','Stromausfall','Steuererklärung','Fata Morgana','Fernweh','Zeitumstellung','Kettenreaktion','Geduldsfaden','Sommerloch','Wetterumschwung','Lügendetektor','Schwerelosigkeit','Generalprobe','Mitternachtssnack','Sternschnuppe','Winterschlaf','Schwarzfahrer','Gänsehaut','Nervensäge','Frühjahrsmüdigkeit','Katzensprung','Eselsbrücke','Schneckentempo','Fingerspitzengefühl','Kopfkino','Drahtseilakt','Tapetenwechsel','Luftschloss','Zungenbrecher',
+'Zahnfee','Glückspilz','Morgenmuffel','Angsthase','Bücherwurm','Wolkenkratzer','Sündenbock','Pechvogel','Ohrfeige','Hexenschuss','Schnapsidee','Lachkrampf','Fremdschämen','Heimweh','Wunschdenken','Zeitlupe','Hochstapler','Löwenanteil','Wackelkontakt','Kummerkasten','Bärendienst','Augenweide','Dickkopf','Schlaumeier','Faulpelz','Notlüge','Sonnenfinsternis','Blitzableiter','Kuhhandel','Feierabend','Trostpflaster','Zwickmühle','Spaßbremse']
 };
 const RULES=`<details><summary>📖 Kurzregeln</summary><div>
-<p><b>Ziel:</b> Als erstes Team über 49 Felder das Zielfeld erreichen.</p>
+<p><b>Ziel:</b> Als erstes Team das Zielfeld erreichen. Die Anzahl der Felder wird am Spielfeld eingestellt (Original: 49).</p>
 <p><b>Ablauf:</b> Wer dran ist, wählt eine Karte mit 3, 4 oder 5 Punkten. Das Feld bestimmt die Darstellungsart, auf dem Startfeld ist sie frei wählbar. Ein Teampartner startet die Zeit.</p>
 <p>✏️ <b>Zeichnen:</b> nicht sprechen, keine Gesten, keine Buchstaben oder Zahlen. Nicken ist erlaubt.<br>
 💬 <b>Erklären:</b> das Wort, Wortteile und Ableitungen sind tabu.<br>
@@ -82,7 +88,7 @@ let mode='';
 
 function setTimer(t){ const el=$('timer'); if(el) el.textContent=tfmt(t); }
 function scores(s){
-  return '<div>'+s.teams.map(t=>`<span class="chip" style="background:${t.color}">${t.name}: ${t.pos}</span>`).join('')+'</div>';
+  return '<div>'+s.teams.map(t=>`<span class="chip" style="background:${t.color}">${t.name}: ${t.pos}/${s.goal}</span>`).join('')+'</div>';
 }
 function resultHTML(s){
   const l=s.last;
@@ -91,13 +97,13 @@ function resultHTML(s){
     +`<p>Der Begriff war:</p><div class="word">${esc(l.word)}</div>`;
 }
 function boardHTML(s){
-  const cols=window.innerWidth>=700?17:9;
+  const cols=window.innerWidth>=700?17:9, goal=s.goal;
   let h=`<div class="board" style="grid-template-columns:repeat(${cols},1fr)">`;
-  for(let i=0;i<=GOAL;i++){
+  for(let i=0;i<=goal;i++){
     const r=Math.floor(i/cols), c=i%cols, col=r%2?cols-c:c+1;
     const tok=s.teams.map(t=>t.pos===i?`<span class="tok" style="background:${t.color}"></span>`:'').join('');
-    const lab=i===0?'🚩':i===GOAL?'🏁':CATS[i%3].i;
-    h+=`<div class="f${i===0||i===GOAL?' se':''}" style="grid-column:${col};grid-row:${r+1}"><span>${lab}</span><div>${tok}</div></div>`;
+    const lab=i===0?'🚩':i===goal?'🏁':CATS[i%3].i;
+    h+=`<div class="f${i===0||i===goal?' se':''}" style="grid-column:${col};grid-row:${r+1}"><span>${lab}</span><div>${tok}</div></div>`;
   }
   return h+'</div>';
 }
@@ -118,15 +124,39 @@ function home(){
 }
 
 // ================= SPIELFELD (iPad) =================
-let H=null, conns={}, tick=null, strokes=[], used=new Set(), hpeer=null;
+let H=null, conns={}, tick=null, strokes=[], decks={}, hpeer=null;
 const mkTeams=n=>TEAMS.slice(0,n).map(t=>({name:t.name,color:t.color,pos:0,turn:0}));
+
+// Gemischter Kartenstapel pro Schwierigkeit. Das iPad merkt sich den Stapel,
+// damit ein Begriff erst wiederkommt, wenn alle anderen dran waren.
+function drawWord(pts){
+  let deck=decks[pts];
+  if(!deck){
+    try{ deck=JSON.parse(store.get('act_deck'+pts)); }catch(e){}
+    if(!Array.isArray(deck)) deck=[];
+    deck=deck.filter(w=>WORDS[pts].includes(w));
+  }
+  if(!deck.length){
+    deck=WORDS[pts].slice();
+    for(let i=deck.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      const tmp=deck[i]; deck[i]=deck[j]; deck[j]=tmp;
+    }
+  }
+  const w=deck.pop();
+  decks[pts]=deck;
+  store.set('act_deck'+pts,JSON.stringify(deck));
+  return w;
+}
 
 function startHost(){
   mode='host';
   try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
   const A='ABCDEFGHJKLMNPQRSTUVWXYZ';
   const code=Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('');
-  H={code,phase:'lobby',teams:mkTeams(2),players:[],cur:0,turnNo:0,performer:null,cat:null,pts:0,open:false,time:TIME,card:null,last:null,winner:null};
+  let f=parseInt(store.get('act_fields'),10);
+  if(!(f>=FIELDS_MIN&&f<=FIELDS_MAX)) f=FIELDS_DEFAULT;
+  H={code,phase:'lobby',fields:f,goal:f+1,teams:mkTeams(2),players:[],cur:0,turnNo:0,performer:null,cat:null,pts:0,open:false,time:TIME,card:null,last:null,winner:null};
   conns={};
   app.innerHTML='<p>Raum wird erstellt…</p>';
   const peer=hpeer=new Peer(PREFIX+code);
@@ -171,9 +201,7 @@ function hMsg(c,d){
   } else if(d.t==='pick'){
     if(H.phase==='pick'&&isP&&H.cat!=null&&[3,4,5].includes(d.pts)){
       H.pts=d.pts;
-      let pool=WORDS[d.pts].filter(w=>!used.has(w));
-      if(!pool.length){ WORDS[d.pts].forEach(w=>used.delete(w)); pool=WORDS[d.pts]; }
-      H.card=pool[Math.floor(Math.random()*pool.length)]; used.add(H.card);
+      H.card=drawWord(d.pts);
       H.open=Math.random()<1/6;
       H.phase='card'; hSync();
     }
@@ -206,6 +234,13 @@ function setTeams(n){
   H.players.forEach(p=>{ if(p.team!=null&&p.team>=n) p.team=null; });
   hSync();
 }
+function setFields(d){
+  if(H.phase!=='lobby') return;
+  H.fields=Math.max(FIELDS_MIN,Math.min(FIELDS_MAX,H.fields+d));
+  H.goal=H.fields+1;
+  store.set('act_fields',H.fields);
+  hSync();
+}
 function kick(pid){
   H.players=H.players.filter(p=>p.pid!==pid);
   const c=conns[pid]; delete conns[pid];
@@ -232,23 +267,23 @@ function beginTurn(){
 }
 function finish(ok,by){
   clearInterval(tick);
-  const t=H.teams[H.cur]; let msg='❌ Nicht erraten', hit=[], first=H.cur;
+  const G=H.goal, t=H.teams[H.cur]; let msg='❌ Nicht erraten', hit=[], first=H.cur;
   if(ok){
     const o=H.open&&Number.isInteger(by)&&by!==H.cur?H.teams[by]:null;
     if(o){
       // Offene Runde, anderes Team errät: +4 / +2, kein Schlagen
-      o.pos=Math.min(GOAL,o.pos+4); t.pos=Math.min(GOAL,t.pos+2); first=by;
+      o.pos=Math.min(G,o.pos+4); t.pos=Math.min(G,t.pos+2); first=by;
       msg=`✅ Team ${o.name} errät: +4 Felder · Team ${t.name}: +2`;
     } else {
       const n=H.open?6:H.pts;
-      t.pos=Math.min(GOAL,t.pos+n);
+      t.pos=Math.min(G,t.pos+n);
       msg=`✅ Erraten! Team ${t.name}: +${n} Felder`;
       // Schlagen: Figuren auf demselben Feld müssen ein Feld zurück
-      if(t.pos>0&&t.pos<GOAL) H.teams.forEach(x=>{ if(x!==t&&x.pos===t.pos){ x.pos--; hit.push(x.name); } });
+      if(t.pos>0&&t.pos<G) H.teams.forEach(x=>{ if(x!==t&&x.pos===t.pos){ x.pos--; hit.push(x.name); } });
     }
   }
   H.last={msg,word:H.card,hit};
-  const w=H.teams[first].pos>=GOAL?first:H.teams.findIndex(x=>x.pos>=GOAL);
+  const w=H.teams[first].pos>=G?first:H.teams.findIndex(x=>x.pos>=G);
   if(w>=0){ H.phase='end'; H.winner=w; } else H.phase='result';
   hSync();
 }
@@ -262,13 +297,16 @@ function hRender(){
   if(s.phase==='lobby'){
     const plist=i=>s.players.filter(p=>p.team===i).map(p=>`<p>${esc(p.name)}${p.on?'':` 💤 <span class="x" onclick="kick('${p.pid}')">✕</span>`}</p>`).join('');
     const none=s.players.filter(p=>p.team==null).map(p=>esc(p.name)).join(', ');
+    const fb=(d,l)=>`<button class="sec sm" onclick="setFields(${d})">${l}</button>`;
     app.innerHTML=`<h1>🎲 Activity</h1>
     <div class="card"><p>Mit der iPhone-Kamera scannen – oder Seite öffnen, „Spieler" wählen und Code eingeben:</p>
     <div id="qr"></div><div class="code">${s.code}</div><small>${esc(link)}</small></div>
-    <div class="card"><p>Anzahl Teams: ${[2,3,4].map(n=>`<button class="${n===s.teams.length?'':'sec'}" onclick="setTeams(${n})">${n}</button>`).join('')}</p>
+    <div class="card">
+    <p>Anzahl Teams: ${[2,3,4].map(n=>`<button class="sm ${n===s.teams.length?'':'sec'}" onclick="setTeams(${n})">${n}</button>`).join('')}</p>
+    <p>Felder bis zum Ziel:<br>${fb(-10,'−10')}${fb(-1,'−1')}<span class="num">${s.fields}</span>${fb(1,'+1')}${fb(10,'+10')}<br><small>Original: 49 · möglich: ${FIELDS_MIN} bis ${FIELDS_MAX}</small></p>
     <div class="cols">${s.teams.map((t,i)=>`<div><span class="chip" style="background:${t.color}">Team ${t.name}</span>${plist(i)}</div>`).join('')}</div>
     ${none?`<p><small>Noch ohne Team: ${none}</small></p>`:''}
-    <button class="big ok" onclick="startGame()">Spiel starten</button></div>`+RULES;
+    <button class="big ok" onclick="startGame()">Spiel starten</button></div>`+boardHTML(s)+RULES;
     if(window.QRCode) new QRCode($('qr'),{text:link,width:160,height:160});
     return;
   }
@@ -361,7 +399,7 @@ function pRender(){
   }
   const my=s.teams[me.team], head=`<span class="chip" style="background:${my.color}">${esc(me.name)} · Team ${my.name}</span>`;
   if(s.phase==='lobby'){
-    app.innerHTML=head+`<div class="card"><h2>Warte auf den Start…</h2><p>Team wechseln:</p>${teamBtns}</div>`+RULES; return;
+    app.innerHTML=head+`<div class="card"><h2>Warte auf den Start…</h2><p><small>${s.fields} Felder bis zum Ziel</small></p><p>Team wechseln:</p>${teamBtns}</div>`+RULES; return;
   }
   const team=s.teams[s.cur], perf=s.players.find(p=>p.pid===s.performer), pn=perf?esc(perf.name):'?', cat=catOf(s);
   const isP=s.performer===P.pid, mine=me.team===s.cur;
@@ -404,5 +442,6 @@ document.addEventListener('visibilitychange',()=>{
 
 home();
 </script>
+ <script src="begriffe.js"></script>
 </body>
 </html>
