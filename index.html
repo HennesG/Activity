@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Activity">
+<title>Activity</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#f4f1ea;color:#1d1d1f;text-align:center;-webkit-user-select:none;user-select:none}
+#app{max-width:1000px;margin:0 auto;padding:16px;padding-top:max(16px,env(safe-area-inset-top))}
+h1{margin:8px 0 16px}
+h2{margin:8px 0}
+button{font:inherit;font-weight:600;border:0;border-radius:14px;padding:16px 20px;margin:6px;background:#1d1d1f;color:#fff}
+button.big{display:block;width:100%;margin:12px 0;padding:22px;font-size:1.2em}
+button.ok{background:#30a46c}
+button.no{background:#e5484d}
+button.sec{background:#ddd;color:#1d1d1f}
+button small{color:#bbb}
+input{font:inherit;width:100%;padding:16px;margin:8px 0;border:2px solid #ccc;border-radius:14px;text-align:center;-webkit-user-select:text;user-select:text}
+.card{background:#fff;border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.code{font-size:3em;font-weight:800;letter-spacing:.15em}
+.word{font-size:2.2em;font-weight:800;margin:10px 0}
+.timer{font-size:3.5em;font-weight:800;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;color:#fff;border-radius:99px;padding:6px 14px;margin:4px;font-weight:600}
+.board{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:12px 0}
+.f{aspect-ratio:1;background:#fff;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.9em;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.tok{display:inline-block;width:1.1em;height:1.1em;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3);margin:1px}
+canvas{width:100%;max-width:640px;background:#fff;border-radius:14px;border:2px solid #ccc;touch-action:none}
+#net{display:none;position:fixed;top:0;left:0;right:0;background:#e5484d;color:#fff;padding:8px;z-index:9}
+.cols{display:flex;gap:10px;flex-wrap:wrap}
+.cols>div{flex:1;min-width:140px}
+small{color:#666}
+#qr{display:inline-block;margin:8px}
+.x{color:#e5484d;padding:0 8px}
+</style>
+</head>
+<body>
+<div id="net">Verbindung verloren – verbinde neu…</div>
+<div id="app"></div>
+<script>
+// ---------- Einstellungen ----------
+const CATS=[{n:'Zeichnen',i:'✏️'},{n:'Erklären',i:'💬'},{n:'Pantomime',i:'🎭'}];
+const TEAMS=[{name:'Rot',color:'#e5484d'},{name:'Blau',color:'#3b82f6'},{name:'Grün',color:'#30a46c'},{name:'Orange',color:'#f08c00'}];
+const GOAL=35, TIME=60, PREFIX='activity-spiel-';
+const WORDS={
+3:['Hund','Banane','Fahrrad','Zahnbürste','Regenschirm','Fußball','Schneemann','Gitarre','Brille','Elefant','Pizza','Leiter','Kerze','Flugzeug','Schmetterling','Dusche','Hammer','Krone','Angel','Trommel','Schere','Luftballon','Pinguin','Wecker','Zelt','Badewanne','Rutsche','Kaktus','Briefkasten','Staubsauger'],
+4:['Zahnarzt','Feuerwehr','Stau','Muskelkater','Lagerfeuer','Sonnenbrand','Achterbahn','Hochzeit','Schlafwandeln','Umzug','Seiltänzer','Flohmarkt','Autowaschanlage','Leuchtturm','Schluckauf','Bauchredner','Wasserski','Rolltreppe','Tauziehen','Vogelscheuche','Kreuzfahrt','Babysitter','Maulwurf','Zebrastreifen','Heuschnupfen','Fahrprüfung','Geisterbahn','Karaoke','Schatzsuche','Limbo'],
+5:['Lampenfieber','Ohrwurm','Stromausfall','Steuererklärung','Fata Morgana','Fernweh','Zeitumstellung','Kettenreaktion','Geduldsfaden','Sommerloch','Wetterumschwung','Lügendetektor','Schwerelosigkeit','Generalprobe','Mitternachtssnack','Sternschnuppe','Winterschlaf','Schwarzfahrer','Gänsehaut','Nervensäge','Frühjahrsmüdigkeit','Katzensprung','Eselsbrücke','Schneckentempo','Fingerspitzengefühl','Kopfkino','Drahtseilakt','Tapetenwechsel','Luftschloss','Zungenbrecher']
+};
+
+// ---------- Hilfsfunktionen ----------
+const $=id=>document.getElementById(id);
+const app=$('app');
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let mode='';
+
+function scores(s){
+  return '<div>'+s.teams.map(t=>`<span class="chip" style="background:${t.color}">${t.name}: ${t.pos}</span>`).join('')+'</div>';
+}
+function resultHTML(s){
+  return `<h2>${s.last.ok?'✅ Erraten! +'+s.last.pts+' Felder':'❌ Nicht erraten'}</h2><p>Der Begriff war:</p><div class="word">${esc(s.last.word)}</div>`;
+}
+function boardHTML(s){
+  const cols=9; let h='<div class="board">';
+  for(let i=0;i<=GOAL;i++){
+    const r=Math.floor(i/cols), c=i%cols, col=r%2?cols-c:c+1;
+    const tok=s.teams.map(t=>t.pos===i?`<span class="tok" style="background:${t.color}"></span>`:'').join('');
+    const lab=i===0?'Start':i===GOAL?'🏁':CATS[i%3].i;
+    h+=`<div class="f" style="grid-column:${col};grid-row:${r+1}"><small>${lab}</small><div>${tok}</div></div>`;
+  }
+  return h+'</div>';
+}
+function seg(cv,d){
+  const x=cv.getContext('2d');
+  x.lineWidth=5; x.lineCap='round'; x.strokeStyle='#111';
+  x.beginPath(); x.moveTo(d.a[0]*cv.width,d.a[1]*cv.height); x.lineTo(d.b[0]*cv.width,d.b[1]*cv.height); x.stroke();
+}
+
+// ---------- Startbildschirm ----------
+function home(){
+  const code=new URLSearchParams(location.search).get('raum');
+  if(code) return playerForm(code.toUpperCase().slice(0,4));
+  app.innerHTML=`<h1>🎲 Activity</h1><div class="card"><p>Was ist dieses Gerät?</p>
+  <button class="big" onclick="startHost()">📺 Spielfeld<br><small>für das iPad</small></button>
+  <button class="big" onclick="playerForm('')">📱 Spieler<br><small>für die iPhones</small></button></div>`;
+}
+
+// ================= SPIELFELD (iPad) =================
+let H=null, conns={}, tick=null, strokes=[], used=new Set(), hpeer=null;
+const mkTeams=n=>TEAMS.slice(0,n).map(t=>({name:t.name,color:t.color,pos:0,turn:0}));
+
+function startHost(){
+  mode='host';
+  try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const code=Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('');
+  H={code,phase:'lobby',teams:mkTeams(2),players:[],cur:0,turnNo:0,performer:null,cat:0,pts:0,time:TIME,card:null,last:null,winner:null};
+  conns={};
+  app.innerHTML='<p>Raum wird erstellt…</p>';
+  const peer=hpeer=new Peer(PREFIX+code);
+  peer.on('open',hRender);
+  peer.on('connection',c=>{
+    c.on('data',d=>hMsg(c,d));
+    c.on('close',()=>{
+      const p=H.players.find(p=>p.pid===c.pid);
+      if(p&&conns[c.pid]===c){ p.on=false; if(H.phase==='lobby') hRender(); }
+    });
+  });
+  peer.on('disconnected',()=>{ try{peer.reconnect()}catch(e){} });
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){ peer.destroy(); startHost(); }
+    else if(!H.players.length) app.innerHTML='<div class="card"><p>Keine Verbindung. Bitte Internet prüfen.</p><button class="big" onclick="startHost()">Nochmal versuchen</button></div>';
+  });
+}
+function hSend(pid){
+  const c=conns[pid];
+  if(c&&c.open) c.send({t:'state',s:Object.assign({},H,{card:pid===H.performer?H.card:null})});
+}
+function bcast(m){ Object.keys(conns).forEach(k=>{const c=conns[k]; if(c&&c.open) c.send(m);}); }
+function hSync(){ hRender(); Object.keys(conns).forEach(hSend); }
+
+function hMsg(c,d){
+  if(!d||typeof d!=='object') return;
+  if(d.t==='join'){
+    const pid=String(d.pid).replace(/[^a-z0-9]/gi,'').slice(0,20); if(!pid) return;
+    c.pid=pid; conns[pid]=c;
+    let p=H.players.find(p=>p.pid===pid);
+    if(!p){ p={pid,name:'',team:null,on:true}; H.players.push(p); }
+    p.on=true; p.name=String(d.name||'Spieler').slice(0,16);
+    if(H.phase==='lobby') hSync(); else hSend(pid);
+    return;
+  }
+  const pid=c.pid, p=H.players.find(p=>p.pid===pid); if(!p) return;
+  const isP=pid===H.performer;
+  if(d.t==='team'){
+    if((H.phase==='lobby'||p.team==null)&&Number.isInteger(d.team)&&d.team>=0&&d.team<H.teams.length){ p.team=d.team; hSync(); }
+  } else if(d.t==='pick'){
+    if(H.phase==='pick'&&isP&&WORDS[d.pts]){
+      H.pts=d.pts;
+      let pool=WORDS[d.pts].filter(w=>!used.has(w));
+      if(!pool.length){ WORDS[d.pts].forEach(w=>used.delete(w)); pool=WORDS[d.pts]; }
+      H.card=pool[Math.floor(Math.random()*pool.length)]; used.add(H.card);
+      H.phase='card'; hSync();
+    }
+  } else if(d.t==='start'){
+    if(H.phase==='card'&&isP){
+      H.phase='turn'; H.time=TIME; strokes=[];
+      clearInterval(tick);
+      tick=setInterval(()=>{
+        H.time--;
+        const el=$('timer'); if(el) el.textContent=H.time;
+        bcast({t:'tick',time:H.time});
+        if(H.time<=0) finish(false);
+      },1000);
+      hSync();
+    }
+  } else if(d.t==='done'){
+    if(H.phase==='turn'&&isP) finish(!!d.ok);
+  } else if(d.t==='next'){
+    nextTurn();
+  } else if(d.t==='draw'){
+    if(H.phase==='turn'&&isP&&Array.isArray(d.a)&&Array.isArray(d.b)){ strokes.push(d); const cv=$('cv'); if(cv) seg(cv,d); }
+  } else if(d.t==='clear'){
+    if(isP){ strokes=[]; const cv=$('cv'); if(cv) cv.getContext('2d').clearRect(0,0,cv.width,cv.height); }
+  }
+}
+
+function setTeams(n){
+  H.teams=mkTeams(n);
+  H.players.forEach(p=>{ if(p.team!=null&&p.team>=n) p.team=null; });
+  hSync();
+}
+function kick(pid){
+  H.players=H.players.filter(p=>p.pid!==pid);
+  const c=conns[pid]; delete conns[pid];
+  try{ if(c) c.close(); }catch(e){}
+  hSync();
+}
+function startGame(){
+  if(H.teams.some((t,i)=>!H.players.some(p=>p.team===i))) return alert('Jedes Team braucht mindestens einen Spieler.');
+  H.teams.forEach(t=>{t.pos=0;t.turn=0});
+  H.cur=0; beginTurn();
+}
+function beginTurn(){
+  clearInterval(tick);
+  const t=H.teams[H.cur];
+  let m=H.players.filter(p=>p.team===H.cur);
+  const on=m.filter(p=>p.on); if(on.length) m=on;
+  if(!m.length){ H.phase='lobby'; return hSync(); }
+  H.performer=m[t.turn%m.length].pid; t.turn++;
+  H.cat=t.pos%3; H.card=null; H.pts=0; H.time=TIME; H.turnNo++; strokes=[];
+  H.phase='pick'; hSync();
+}
+function finish(ok){
+  clearInterval(tick);
+  const t=H.teams[H.cur];
+  if(ok) t.pos=Math.min(GOAL,t.pos+H.pts);
+  H.last={ok,word:H.card,pts:H.pts};
+  if(t.pos>=GOAL){ H.phase='end'; H.winner=H.cur; } else H.phase='result';
+  hSync();
+}
+function advance(){ H.cur=(H.cur+1)%H.teams.length; beginTurn(); }
+function nextTurn(){ if(H.phase==='result') advance(); }
+function skip(){ if(confirm('Diese Runde wirklich überspringen?')) advance(); }
+function newGame(){ clearInterval(tick); H.phase='lobby'; H.teams.forEach(t=>{t.pos=0;t.turn=0}); hSync(); }
+
+function hRender(){
+  const s=H, link=location.origin+location.pathname+'?raum='+s.code;
+  if(s.phase==='lobby'){
+    const plist=i=>s.players.filter(p=>p.team===i).map(p=>`<p>${esc(p.name)}${p.on?'':` 💤 <span class="x" onclick="kick('${p.pid}')">✕</span>`}</p>`).join('');
+    const none=s.players.filter(p=>p.team==null).map(p=>esc(p.name)).join(', ');
+    app.innerHTML=`<h1>🎲 Activity</h1>
+    <div class="card"><p>Mit der iPhone-Kamera scannen – oder Seite öffnen, „Spieler" wählen und Code eingeben:</p>
+    <div id="qr"></div><div class="code">${s.code}</div><small>${esc(link)}</small></div>
+    <div class="card"><p>Anzahl Teams: ${[2,3,4].map(n=>`<button class="${n===s.teams.length?'':'sec'}" onclick="setTeams(${n})">${n}</button>`).join('')}</p>
+    <div class="cols">${s.teams.map((t,i)=>`<div><span class="chip" style="background:${t.color}">Team ${t.name}</span>${plist(i)}</div>`).join('')}</div>
+    ${none?`<p><small>Noch ohne Team: ${none}</small></p>`:''}
+    <button class="big ok" onclick="startGame()">Spiel starten</button></div>`;
+    if(window.QRCode) new QRCode($('qr'),{text:link,width:160,height:160});
+    return;
+  }
+  const team=s.teams[s.cur], perf=s.players.find(p=>p.pid===s.performer), pn=perf?esc(perf.name):'?', cat=CATS[s.cat];
+  let mid='';
+  if(s.phase==='pick') mid=`<h2>Team ${team.name} ist dran</h2><p>${pn} wählt eine Karte · ${cat.i} ${cat.n}</p>`;
+  if(s.phase==='card') mid=`<h2>Team ${team.name} ist dran</h2><p>${pn} liest den Begriff (${s.pts} Punkte) · ${cat.i} ${cat.n}</p>`;
+  if(s.phase==='turn') mid=`<h2>${cat.i} ${cat.n} · ${s.pts} Punkte</h2><div class="timer" id="timer">${s.time}</div><p>${pn} spielt für Team ${team.name}</p>${s.cat===0?'<canvas id="cv" width="800" height="600"></canvas>':''}`;
+  if(s.phase==='result') mid=resultHTML(s)+'<button class="big" onclick="nextTurn()">Weiter</button>';
+  if(s.phase==='end') mid=`<h2>🏆 Team ${s.teams[s.winner].name} gewinnt!</h2><button class="big" onclick="newGame()">Neues Spiel</button>`;
+  app.innerHTML=scores(s)+boardHTML(s)
+    +`<div class="card" style="border-top:8px solid ${team.color}">${mid}</div>`
+    +(['pick','card','turn'].includes(s.phase)?'<button class="sec" onclick="skip()">Runde überspringen</button>':'')
+    +`<p><small>Raum ${s.code}</small></p>`;
+  const cv=$('cv'); if(cv) strokes.forEach(d=>seg(cv,d));
+}
+
+// ================= SPIELER (iPhone) =================
+const P={pid:store.get('act_pid')||Math.random().toString(36).slice(2,12),name:store.get('act_name')||'',code:'',peer:null,conn:null,s:null,key:'',busy:false,rt:0};
+store.set('act_pid',P.pid);
+
+function playerForm(code,err){
+  mode='player';
+  app.innerHTML=`<h1>🎲 Activity</h1><div class="card">${err?`<p style="color:#e5484d">${err}</p>`:''}
+  <input id="nm" placeholder="Dein Name" maxlength="16" value="${esc(P.name)}">
+  <input id="rc" placeholder="Raumcode" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(code||'')}">
+  <button class="big" onclick="pStart()">Beitreten</button></div>`;
+}
+function pStart(){
+  const n=$('nm').value.trim(), c=$('rc').value.trim().toUpperCase();
+  if(!n||c.length!==4) return alert('Bitte Name und 4-stelligen Raumcode eingeben.');
+  P.name=n; P.code=c; P.s=null; P.key=''; store.set('act_name',n);
+  app.innerHTML='<p>Verbinde…</p>';
+  pJoin();
+}
+function pJoin(){
+  if(P.busy||!P.code) return;
+  P.busy=true; P.conn=null;
+  try{ if(P.peer) P.peer.destroy(); }catch(e){}
+  const peer=P.peer=new Peer();
+  peer.on('open',()=>{
+    const c=P.conn=peer.connect(PREFIX+P.code,{reliable:true,serialization:'json'});
+    c.on('open',()=>{ P.busy=false; $('net').style.display='none'; c.send({t:'join',pid:P.pid,name:P.name}); });
+    c.on('data',pMsg);
+    c.on('close',()=>{ if(P.conn===c) pLost(); });
+  });
+  peer.on('error',e=>{
+    if(P.peer!==peer) return;
+    if(!P.s&&e.type==='peer-unavailable'){
+      const code=P.code; P.code=''; P.busy=false; clearTimeout(P.rt);
+      playerForm(code,'Raum nicht gefunden. Läuft das Spielfeld auf dem iPad?');
+    } else pLost();
+  });
+  setTimeout(()=>{ if(P.peer===peer&&!(P.conn&&P.conn.open)) pLost(); },8000);
+}
+function pLost(){
+  if(!P.code) return;
+  P.busy=false;
+  if(P.s) $('net').style.display='block';
+  clearTimeout(P.rt); P.rt=setTimeout(pJoin,2500);
+}
+function pSend(m){ if(P.conn&&P.conn.open) P.conn.send(m); }
+function pMsg(d){
+  if(!d) return;
+  if(d.t==='tick'){ if(P.s) P.s.time=d.time; const el=$('timer'); if(el) el.textContent=d.time; }
+  if(d.t==='state'){ P.s=d.s; pRender(); }
+}
+function pClear(){
+  const cv=$('cv'); if(cv) cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
+  pSend({t:'clear'});
+}
+function setupDraw(){
+  const cv=$('cv'); if(!cv) return;
+  let last=null;
+  const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]; };
+  cv.onpointerdown=e=>{ e.preventDefault(); last=pos(e); };
+  cv.onpointermove=e=>{ if(!last) return; e.preventDefault(); const p=pos(e), d={t:'draw',a:last,b:p}; seg(cv,d); pSend(d); last=p; };
+  cv.onpointerup=cv.onpointercancel=cv.onpointerleave=()=>{ last=null; };
+}
+function pRender(){
+  const s=P.s, me=s.players.find(p=>p.pid===P.pid);
+  if(!me) return;
+  const key=[s.phase,s.turnNo,me.team].join('|');
+  if(key===P.key&&s.phase==='turn') return;
+  P.key=key;
+  const teamBtns=s.teams.map((t,i)=>`<button style="background:${t.color}" onclick="pSend({t:'team',team:${i}})">Team ${t.name}</button>`).join('');
+  if(me.team==null||me.team>=s.teams.length){
+    app.innerHTML=`<h1>Hallo ${esc(me.name)}!</h1><div class="card"><p>Wähle dein Team:</p>${teamBtns}</div>`; return;
+  }
+  const my=s.teams[me.team], head=`<span class="chip" style="background:${my.color}">${esc(me.name)} · Team ${my.name}</span>`;
+  if(s.phase==='lobby'){
+    app.innerHTML=head+`<div class="card"><h2>Warte auf den Start…</h2><p>Team wechseln:</p>${teamBtns}</div>`; return;
+  }
+  const team=s.teams[s.cur], perf=s.players.find(p=>p.pid===s.performer), pn=perf?esc(perf.name):'?', cat=CATS[s.cat];
+  const isP=s.performer===P.pid, mine=me.team===s.cur;
+  let h='';
+  if(s.phase==='pick') h=isP
+    ?`<h2>Du bist dran!</h2><p>${cat.i} ${cat.n}</p><p>Wie viele Punkte willst du riskieren?</p>`+[3,4,5].map(n=>`<button class="big" onclick="pSend({t:'pick',pts:${n}})">${n} Punkte · ${['leicht','mittel','schwer'][n-3]}</button>`).join('')
+    :`<h2>Team ${team.name} ist dran</h2><p>${pn} wählt eine Karte.</p>`;
+  if(s.phase==='card') h=isP
+    ?`<p>${cat.i} ${cat.n} · ${s.pts} Punkte</p><div class="word">${esc(s.card)}</div><p><small>Nur du siehst den Begriff.</small></p><button class="big ok" onclick="pSend({t:'start'})">Zeit starten</button>`
+    :`<h2>Team ${team.name} ist dran</h2><p>${pn} macht sich bereit · ${cat.i} ${cat.n}</p>`;
+  if(s.phase==='turn') h=`<div class="timer" id="timer">${s.time}</div>`+(isP
+    ?`<p>${cat.i} ${cat.n}</p><div class="word">${esc(s.card)}</div>`
+      +(s.cat===0?'<canvas id="cv" width="800" height="600"></canvas><br><button class="sec" onclick="pClear()">Zeichnung löschen</button><br>':'')
+      +`<button class="ok" onclick="pSend({t:'done',ok:true})">✓ Erraten</button><button class="no" onclick="pSend({t:'done',ok:false})">✗ Aufgeben</button>`
+    :(mine?`<h2>Rate mit!</h2><p>${pn}: ${cat.i} ${cat.n}</p>`:`<h2>Team ${team.name} rät</h2><p>${cat.i} ${cat.n}</p>`));
+  if(s.phase==='result') h=resultHTML(s)+`<button class="big" onclick="pSend({t:'next'})">Weiter</button>`;
+  if(s.phase==='end') h=`<h2>🏆 Team ${s.teams[s.winner].name} gewinnt!</h2><p>Neues Spiel am iPad starten.</p>`;
+  app.innerHTML=head+scores(s)+`<div class="card">${h}</div>`;
+  setupDraw();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(mode==='player'&&!document.hidden&&P.code&&!(P.conn&&P.conn.open)) pLost();
+});
+
+home();
+</script>
+</body>
+</html>
