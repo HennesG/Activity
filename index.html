@@ -24,11 +24,13 @@ input{font:inherit;width:100%;padding:16px;margin:8px 0;border:2px solid #ccc;bo
 .card{background:#fff;border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .code{font-size:3em;font-weight:800;letter-spacing:.15em}
 .word{font-size:2.2em;font-weight:800;margin:10px 0}
-.timer{font-size:3.5em;font-weight:800;font-variant-numeric:tabular-nums}
+.timer{font-size:3em;font-weight:800;font-variant-numeric:tabular-nums}
 .chip{display:inline-block;color:#fff;border-radius:99px;padding:6px 14px;margin:4px;font-weight:600}
-.board{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:12px 0}
-.f{aspect-ratio:1;background:#fff;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.9em;box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.tok{display:inline-block;width:1.1em;height:1.1em;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3);margin:1px}
+.open{background:#e5484d;color:#fff;border-radius:12px;padding:10px;font-weight:700;margin:8px 0}
+.board{display:grid;gap:4px;margin:12px 0}
+.f{aspect-ratio:1;background:#fff;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.75em;box-shadow:0 1px 3px rgba(0,0,0,.15);overflow:hidden}
+.f.se{background:#ffe9a8}
+.tok{display:inline-block;width:1em;height:1em;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3);margin:0 1px}
 canvas{width:100%;max-width:640px;background:#fff;border-radius:14px;border:2px solid #ccc;touch-action:none}
 #net{display:none;position:fixed;top:0;left:0;right:0;background:#e5484d;color:#fff;padding:8px;z-index:9}
 .cols{display:flex;gap:10px;flex-wrap:wrap}
@@ -36,6 +38,9 @@ canvas{width:100%;max-width:640px;background:#fff;border-radius:14px;border:2px 
 small{color:#666}
 #qr{display:inline-block;margin:8px}
 .x{color:#e5484d;padding:0 8px}
+details{margin:12px 0}
+summary{font-weight:600;padding:8px}
+details div{text-align:left}
 </style>
 </head>
 <body>
@@ -43,35 +48,56 @@ small{color:#666}
 <div id="app"></div>
 <script>
 // ---------- Einstellungen ----------
-const CATS=[{n:'Zeichnen',i:'✏️'},{n:'Erklären',i:'💬'},{n:'Pantomime',i:'🎭'}];
+const CATS=[
+ {n:'Zeichnen',i:'✏️',h:'Nicht sprechen, keine Gesten, keine Buchstaben oder Zahlen.'},
+ {n:'Erklären',i:'💬',h:'Das Wort, Wortteile und Ableitungen sind tabu.'},
+ {n:'Pantomime',i:'🎭',h:'Kein Wort, kein Geräusch, keine Gegenstände.'}];
+const FREE={n:'freie Wahl',i:'🎲',h:''};
 const TEAMS=[{name:'Rot',color:'#e5484d'},{name:'Blau',color:'#3b82f6'},{name:'Grün',color:'#30a46c'},{name:'Orange',color:'#f08c00'}];
-const GOAL=35, TIME=60, PREFIX='activity-spiel-';
+const GOAL=50, TIME=60, PREFIX='activity-spiel-';   // Start + 49 Felder + Ziel
 const WORDS={
 3:['Hund','Banane','Fahrrad','Zahnbürste','Regenschirm','Fußball','Schneemann','Gitarre','Brille','Elefant','Pizza','Leiter','Kerze','Flugzeug','Schmetterling','Dusche','Hammer','Krone','Angel','Trommel','Schere','Luftballon','Pinguin','Wecker','Zelt','Badewanne','Rutsche','Kaktus','Briefkasten','Staubsauger'],
 4:['Zahnarzt','Feuerwehr','Stau','Muskelkater','Lagerfeuer','Sonnenbrand','Achterbahn','Hochzeit','Schlafwandeln','Umzug','Seiltänzer','Flohmarkt','Autowaschanlage','Leuchtturm','Schluckauf','Bauchredner','Wasserski','Rolltreppe','Tauziehen','Vogelscheuche','Kreuzfahrt','Babysitter','Maulwurf','Zebrastreifen','Heuschnupfen','Fahrprüfung','Geisterbahn','Karaoke','Schatzsuche','Limbo'],
 5:['Lampenfieber','Ohrwurm','Stromausfall','Steuererklärung','Fata Morgana','Fernweh','Zeitumstellung','Kettenreaktion','Geduldsfaden','Sommerloch','Wetterumschwung','Lügendetektor','Schwerelosigkeit','Generalprobe','Mitternachtssnack','Sternschnuppe','Winterschlaf','Schwarzfahrer','Gänsehaut','Nervensäge','Frühjahrsmüdigkeit','Katzensprung','Eselsbrücke','Schneckentempo','Fingerspitzengefühl','Kopfkino','Drahtseilakt','Tapetenwechsel','Luftschloss','Zungenbrecher']
 };
+const RULES=`<details><summary>📖 Kurzregeln</summary><div>
+<p><b>Ziel:</b> Als erstes Team über 49 Felder das Zielfeld erreichen.</p>
+<p><b>Ablauf:</b> Wer dran ist, wählt eine Karte mit 3, 4 oder 5 Punkten. Das Feld bestimmt die Darstellungsart, auf dem Startfeld ist sie frei wählbar. Ein Teampartner startet die Zeit.</p>
+<p>✏️ <b>Zeichnen:</b> nicht sprechen, keine Gesten, keine Buchstaben oder Zahlen. Nicken ist erlaubt.<br>
+💬 <b>Erklären:</b> das Wort, Wortteile und Ableitungen sind tabu.<br>
+🎭 <b>Pantomime:</b> kein Wort, kein Geräusch, keine Gegenstände.</p>
+<p><b>Erraten:</b> Das Team zieht um den Kartenwert vor. Bei Regelverstoß oder nicht erraten bleibt die Figur stehen.</p>
+<p>💥 <b>Schlagen:</b> Landet ihr beim Vorziehen auf einem besetzten Feld, muss die andere Figur ein Feld zurück.</p>
+<p>🔴 <b>Offene Runde:</b> Alle raten mit. Errät das eigene Team: 6 Felder. Errät ein anderes Team: dieses 4 Felder, das Team des Darstellers 2 Felder, ohne Schlagen.</p>
+</div></details>`;
 
 // ---------- Hilfsfunktionen ----------
 const $=id=>document.getElementById(id);
 const app=$('app');
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const tfmt=t=>t>0?t:'⏰ Zeit um!';
+const catOf=s=>s.cat==null?FREE:CATS[s.cat];
 let mode='';
 
+function setTimer(t){ const el=$('timer'); if(el) el.textContent=tfmt(t); }
 function scores(s){
   return '<div>'+s.teams.map(t=>`<span class="chip" style="background:${t.color}">${t.name}: ${t.pos}</span>`).join('')+'</div>';
 }
 function resultHTML(s){
-  return `<h2>${s.last.ok?'✅ Erraten! +'+s.last.pts+' Felder':'❌ Nicht erraten'}</h2><p>Der Begriff war:</p><div class="word">${esc(s.last.word)}</div>`;
+  const l=s.last;
+  return `<h2>${esc(l.msg)}</h2>`
+    +(l.hit.length?`<p>💥 Team ${esc(l.hit.join(' und '))} muss ein Feld zurück!</p>`:'')
+    +`<p>Der Begriff war:</p><div class="word">${esc(l.word)}</div>`;
 }
 function boardHTML(s){
-  const cols=9; let h='<div class="board">';
+  const cols=window.innerWidth>=700?17:9;
+  let h=`<div class="board" style="grid-template-columns:repeat(${cols},1fr)">`;
   for(let i=0;i<=GOAL;i++){
     const r=Math.floor(i/cols), c=i%cols, col=r%2?cols-c:c+1;
     const tok=s.teams.map(t=>t.pos===i?`<span class="tok" style="background:${t.color}"></span>`:'').join('');
-    const lab=i===0?'Start':i===GOAL?'🏁':CATS[i%3].i;
-    h+=`<div class="f" style="grid-column:${col};grid-row:${r+1}"><small>${lab}</small><div>${tok}</div></div>`;
+    const lab=i===0?'🚩':i===GOAL?'🏁':CATS[i%3].i;
+    h+=`<div class="f${i===0||i===GOAL?' se':''}" style="grid-column:${col};grid-row:${r+1}"><span>${lab}</span><div>${tok}</div></div>`;
   }
   return h+'</div>';
 }
@@ -80,6 +106,7 @@ function seg(cv,d){
   x.lineWidth=5; x.lineCap='round'; x.strokeStyle='#111';
   x.beginPath(); x.moveTo(d.a[0]*cv.width,d.a[1]*cv.height); x.lineTo(d.b[0]*cv.width,d.b[1]*cv.height); x.stroke();
 }
+const mateOnline=s=>s.players.some(q=>q.team===s.cur&&q.pid!==s.performer&&q.on);
 
 // ---------- Startbildschirm ----------
 function home(){
@@ -87,7 +114,7 @@ function home(){
   if(code) return playerForm(code.toUpperCase().slice(0,4));
   app.innerHTML=`<h1>🎲 Activity</h1><div class="card"><p>Was ist dieses Gerät?</p>
   <button class="big" onclick="startHost()">📺 Spielfeld<br><small>für das iPad</small></button>
-  <button class="big" onclick="playerForm('')">📱 Spieler<br><small>für die iPhones</small></button></div>`;
+  <button class="big" onclick="playerForm('')">📱 Spieler<br><small>für die iPhones</small></button></div>`+RULES;
 }
 
 // ================= SPIELFELD (iPad) =================
@@ -99,7 +126,7 @@ function startHost(){
   try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
   const A='ABCDEFGHJKLMNPQRSTUVWXYZ';
   const code=Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('');
-  H={code,phase:'lobby',teams:mkTeams(2),players:[],cur:0,turnNo:0,performer:null,cat:0,pts:0,time:TIME,card:null,last:null,winner:null};
+  H={code,phase:'lobby',teams:mkTeams(2),players:[],cur:0,turnNo:0,performer:null,cat:null,pts:0,open:false,time:TIME,card:null,last:null,winner:null};
   conns={};
   app.innerHTML='<p>Raum wird erstellt…</p>';
   const peer=hpeer=new Peer(PREFIX+code);
@@ -108,7 +135,7 @@ function startHost(){
     c.on('data',d=>hMsg(c,d));
     c.on('close',()=>{
       const p=H.players.find(p=>p.pid===c.pid);
-      if(p&&conns[c.pid]===c){ p.on=false; if(H.phase==='lobby') hRender(); }
+      if(p&&conns[c.pid]===c){ p.on=false; hSync(); }
     });
   });
   peer.on('disconnected',()=>{ try{peer.reconnect()}catch(e){} });
@@ -132,35 +159,39 @@ function hMsg(c,d){
     let p=H.players.find(p=>p.pid===pid);
     if(!p){ p={pid,name:'',team:null,on:true}; H.players.push(p); }
     p.on=true; p.name=String(d.name||'Spieler').slice(0,16);
-    if(H.phase==='lobby') hSync(); else hSend(pid);
+    hSync();
     return;
   }
   const pid=c.pid, p=H.players.find(p=>p.pid===pid); if(!p) return;
   const isP=pid===H.performer;
   if(d.t==='team'){
     if((H.phase==='lobby'||p.team==null)&&Number.isInteger(d.team)&&d.team>=0&&d.team<H.teams.length){ p.team=d.team; hSync(); }
+  } else if(d.t==='cat'){
+    if(H.phase==='pick'&&isP&&H.cat==null&&[0,1,2].includes(d.cat)){ H.cat=d.cat; hSync(); }
   } else if(d.t==='pick'){
-    if(H.phase==='pick'&&isP&&WORDS[d.pts]){
+    if(H.phase==='pick'&&isP&&H.cat!=null&&[3,4,5].includes(d.pts)){
       H.pts=d.pts;
       let pool=WORDS[d.pts].filter(w=>!used.has(w));
       if(!pool.length){ WORDS[d.pts].forEach(w=>used.delete(w)); pool=WORDS[d.pts]; }
       H.card=pool[Math.floor(Math.random()*pool.length)]; used.add(H.card);
+      H.open=Math.random()<1/6;
       H.phase='card'; hSync();
     }
   } else if(d.t==='start'){
-    if(H.phase==='card'&&isP){
+    // Der Teampartner startet die Zeit. Der Darsteller nur, wenn kein Partner online ist.
+    if(H.phase==='card'&&p.team===H.cur&&(!isP||!mateOnline(H))){
       H.phase='turn'; H.time=TIME; strokes=[];
       clearInterval(tick);
       tick=setInterval(()=>{
         H.time--;
-        const el=$('timer'); if(el) el.textContent=H.time;
+        setTimer(H.time);
         bcast({t:'tick',time:H.time});
-        if(H.time<=0) finish(false);
+        if(H.time<=0) clearInterval(tick);   // Zeit um: Der Darsteller entscheidet, ob erraten wurde
       },1000);
       hSync();
     }
   } else if(d.t==='done'){
-    if(H.phase==='turn'&&isP) finish(!!d.ok);
+    if(H.phase==='turn'&&isP) finish(!!d.ok,d.by);
   } else if(d.t==='next'){
     nextTurn();
   } else if(d.t==='draw'){
@@ -182,7 +213,9 @@ function kick(pid){
   hSync();
 }
 function startGame(){
-  if(H.teams.some((t,i)=>!H.players.some(p=>p.team===i))) return alert('Jedes Team braucht mindestens einen Spieler.');
+  const n=H.teams.map((t,i)=>H.players.filter(p=>p.team===i).length);
+  if(n.some(x=>x<1)) return alert('Jedes Team braucht mindestens einen Spieler.');
+  if(n.some(x=>x<2)&&!confirm('Laut Regel braucht jedes Team mindestens 2 Spieler. Trotzdem starten?')) return;
   H.teams.forEach(t=>{t.pos=0;t.turn=0});
   H.cur=0; beginTurn();
 }
@@ -193,15 +226,30 @@ function beginTurn(){
   const on=m.filter(p=>p.on); if(on.length) m=on;
   if(!m.length){ H.phase='lobby'; return hSync(); }
   H.performer=m[t.turn%m.length].pid; t.turn++;
-  H.cat=t.pos%3; H.card=null; H.pts=0; H.time=TIME; H.turnNo++; strokes=[];
+  H.cat=t.pos===0?null:t.pos%3;   // Startfeld: freie Wahl der Darstellungsart
+  H.card=null; H.pts=0; H.open=false; H.time=TIME; H.turnNo++; strokes=[];
   H.phase='pick'; hSync();
 }
-function finish(ok){
+function finish(ok,by){
   clearInterval(tick);
-  const t=H.teams[H.cur];
-  if(ok) t.pos=Math.min(GOAL,t.pos+H.pts);
-  H.last={ok,word:H.card,pts:H.pts};
-  if(t.pos>=GOAL){ H.phase='end'; H.winner=H.cur; } else H.phase='result';
+  const t=H.teams[H.cur]; let msg='❌ Nicht erraten', hit=[], first=H.cur;
+  if(ok){
+    const o=H.open&&Number.isInteger(by)&&by!==H.cur?H.teams[by]:null;
+    if(o){
+      // Offene Runde, anderes Team errät: +4 / +2, kein Schlagen
+      o.pos=Math.min(GOAL,o.pos+4); t.pos=Math.min(GOAL,t.pos+2); first=by;
+      msg=`✅ Team ${o.name} errät: +4 Felder · Team ${t.name}: +2`;
+    } else {
+      const n=H.open?6:H.pts;
+      t.pos=Math.min(GOAL,t.pos+n);
+      msg=`✅ Erraten! Team ${t.name}: +${n} Felder`;
+      // Schlagen: Figuren auf demselben Feld müssen ein Feld zurück
+      if(t.pos>0&&t.pos<GOAL) H.teams.forEach(x=>{ if(x!==t&&x.pos===t.pos){ x.pos--; hit.push(x.name); } });
+    }
+  }
+  H.last={msg,word:H.card,hit};
+  const w=H.teams[first].pos>=GOAL?first:H.teams.findIndex(x=>x.pos>=GOAL);
+  if(w>=0){ H.phase='end'; H.winner=w; } else H.phase='result';
   hSync();
 }
 function advance(){ H.cur=(H.cur+1)%H.teams.length; beginTurn(); }
@@ -220,17 +268,18 @@ function hRender(){
     <div class="card"><p>Anzahl Teams: ${[2,3,4].map(n=>`<button class="${n===s.teams.length?'':'sec'}" onclick="setTeams(${n})">${n}</button>`).join('')}</p>
     <div class="cols">${s.teams.map((t,i)=>`<div><span class="chip" style="background:${t.color}">Team ${t.name}</span>${plist(i)}</div>`).join('')}</div>
     ${none?`<p><small>Noch ohne Team: ${none}</small></p>`:''}
-    <button class="big ok" onclick="startGame()">Spiel starten</button></div>`;
+    <button class="big ok" onclick="startGame()">Spiel starten</button></div>`+RULES;
     if(window.QRCode) new QRCode($('qr'),{text:link,width:160,height:160});
     return;
   }
-  const team=s.teams[s.cur], perf=s.players.find(p=>p.pid===s.performer), pn=perf?esc(perf.name):'?', cat=CATS[s.cat];
+  const team=s.teams[s.cur], perf=s.players.find(p=>p.pid===s.performer), pn=perf?esc(perf.name):'?', cat=catOf(s);
+  const openB=s.open?'<div class="open">🔴 Offene Runde – alle dürfen raten!</div>':'';
   let mid='';
   if(s.phase==='pick') mid=`<h2>Team ${team.name} ist dran</h2><p>${pn} wählt eine Karte · ${cat.i} ${cat.n}</p>`;
-  if(s.phase==='card') mid=`<h2>Team ${team.name} ist dran</h2><p>${pn} liest den Begriff (${s.pts} Punkte) · ${cat.i} ${cat.n}</p>`;
-  if(s.phase==='turn') mid=`<h2>${cat.i} ${cat.n} · ${s.pts} Punkte</h2><div class="timer" id="timer">${s.time}</div><p>${pn} spielt für Team ${team.name}</p>${s.cat===0?'<canvas id="cv" width="800" height="600"></canvas>':''}`;
+  if(s.phase==='card') mid=`<h2>Team ${team.name} ist dran</h2>${openB}<p>${pn} prägt sich den Begriff ein (${s.pts}er-Karte) · ${cat.i} ${cat.n}</p><p><small>Ein Teampartner startet die Zeit.</small></p>`;
+  if(s.phase==='turn') mid=`<h2>${cat.i} ${cat.n} · ${s.pts}er-Karte</h2>${openB}<div class="timer" id="timer">${tfmt(s.time)}</div><p>${pn} spielt für Team ${team.name}</p>${s.cat===0?'<canvas id="cv" width="800" height="600"></canvas>':''}`;
   if(s.phase==='result') mid=resultHTML(s)+'<button class="big" onclick="nextTurn()">Weiter</button>';
-  if(s.phase==='end') mid=`<h2>🏆 Team ${s.teams[s.winner].name} gewinnt!</h2><button class="big" onclick="newGame()">Neues Spiel</button>`;
+  if(s.phase==='end') mid=`<h2>🏆 Team ${s.teams[s.winner].name} gewinnt!</h2>`+resultHTML(s)+'<button class="big" onclick="newGame()">Neues Spiel</button>';
   app.innerHTML=scores(s)+boardHTML(s)
     +`<div class="card" style="border-top:8px solid ${team.color}">${mid}</div>`
     +(['pick','card','turn'].includes(s.phase)?'<button class="sec" onclick="skip()">Runde überspringen</button>':'')
@@ -285,7 +334,7 @@ function pLost(){
 function pSend(m){ if(P.conn&&P.conn.open) P.conn.send(m); }
 function pMsg(d){
   if(!d) return;
-  if(d.t==='tick'){ if(P.s) P.s.time=d.time; const el=$('timer'); if(el) el.textContent=d.time; }
+  if(d.t==='tick'){ if(P.s) P.s.time=d.time; setTimer(d.time); }
   if(d.t==='state'){ P.s=d.s; pRender(); }
 }
 function pClear(){
@@ -304,7 +353,7 @@ function pRender(){
   const s=P.s, me=s.players.find(p=>p.pid===P.pid);
   if(!me) return;
   const key=[s.phase,s.turnNo,me.team].join('|');
-  if(key===P.key&&s.phase==='turn') return;
+  if(key===P.key&&s.phase==='turn') return;   // Zeichnung nicht durch Neuaufbau löschen
   P.key=key;
   const teamBtns=s.teams.map((t,i)=>`<button style="background:${t.color}" onclick="pSend({t:'team',team:${i}})">Team ${t.name}</button>`).join('');
   if(me.team==null||me.team>=s.teams.length){
@@ -312,25 +361,41 @@ function pRender(){
   }
   const my=s.teams[me.team], head=`<span class="chip" style="background:${my.color}">${esc(me.name)} · Team ${my.name}</span>`;
   if(s.phase==='lobby'){
-    app.innerHTML=head+`<div class="card"><h2>Warte auf den Start…</h2><p>Team wechseln:</p>${teamBtns}</div>`; return;
+    app.innerHTML=head+`<div class="card"><h2>Warte auf den Start…</h2><p>Team wechseln:</p>${teamBtns}</div>`+RULES; return;
   }
-  const team=s.teams[s.cur], perf=s.players.find(p=>p.pid===s.performer), pn=perf?esc(perf.name):'?', cat=CATS[s.cat];
+  const team=s.teams[s.cur], perf=s.players.find(p=>p.pid===s.performer), pn=perf?esc(perf.name):'?', cat=catOf(s);
   const isP=s.performer===P.pid, mine=me.team===s.cur;
+  const openB=s.open?'<div class="open">🔴 Offene Runde – alle dürfen raten!</div>':'';
+  const startBtn=`<button class="big ok" onclick="pSend({t:'start'})">▶ Zeit starten</button>`;
   let h='';
-  if(s.phase==='pick') h=isP
-    ?`<h2>Du bist dran!</h2><p>${cat.i} ${cat.n}</p><p>Wie viele Punkte willst du riskieren?</p>`+[3,4,5].map(n=>`<button class="big" onclick="pSend({t:'pick',pts:${n}})">${n} Punkte · ${['leicht','mittel','schwer'][n-3]}</button>`).join('')
-    :`<h2>Team ${team.name} ist dran</h2><p>${pn} wählt eine Karte.</p>`;
-  if(s.phase==='card') h=isP
-    ?`<p>${cat.i} ${cat.n} · ${s.pts} Punkte</p><div class="word">${esc(s.card)}</div><p><small>Nur du siehst den Begriff.</small></p><button class="big ok" onclick="pSend({t:'start'})">Zeit starten</button>`
-    :`<h2>Team ${team.name} ist dran</h2><p>${pn} macht sich bereit · ${cat.i} ${cat.n}</p>`;
-  if(s.phase==='turn') h=`<div class="timer" id="timer">${s.time}</div>`+(isP
-    ?`<p>${cat.i} ${cat.n}</p><div class="word">${esc(s.card)}</div>`
-      +(s.cat===0?'<canvas id="cv" width="800" height="600"></canvas><br><button class="sec" onclick="pClear()">Zeichnung löschen</button><br>':'')
-      +`<button class="ok" onclick="pSend({t:'done',ok:true})">✓ Erraten</button><button class="no" onclick="pSend({t:'done',ok:false})">✗ Aufgeben</button>`
-    :(mine?`<h2>Rate mit!</h2><p>${pn}: ${cat.i} ${cat.n}</p>`:`<h2>Team ${team.name} rät</h2><p>${cat.i} ${cat.n}</p>`));
+  if(s.phase==='pick'){
+    if(!isP) h=`<h2>Team ${team.name} ist dran</h2><p>${pn} wählt eine Karte.</p>`;
+    else if(s.cat==null) h=`<h2>Du bist dran!</h2><p>Startfeld: Wähle die Darstellungsart.</p>`+CATS.map((c,i)=>`<button class="big" onclick="pSend({t:'cat',cat:${i}})">${c.i} ${c.n}</button>`).join('');
+    else h=`<h2>Du bist dran!</h2><p>${cat.i} ${cat.n}</p><p>Welchen Kartenstapel nimmst du?</p>`+[3,4,5].map(n=>`<button class="big" onclick="pSend({t:'pick',pts:${n}})">${n}er-Karte · ${['leicht','mittel','schwer'][n-3]}</button>`).join('');
+  }
+  if(s.phase==='card'){
+    if(isP) h=`<p>${cat.i} ${cat.n} · ${s.pts}er-Karte</p>${openB}<div class="word">${esc(s.card)}</div><p><small>Nur du siehst den Begriff. ${cat.h}</small></p>`
+      +(mateOnline(s)?'<p>Dein Teampartner startet die Zeit.</p>':startBtn);
+    else if(mine) h=`<h2>${pn} macht sich bereit</h2>${openB}<p>${cat.i} ${cat.n}</p><p>Starte die Zeit, sobald ${pn} bereit ist.</p>`+startBtn;
+    else h=`<h2>Team ${team.name} ist dran</h2>${openB}<p>${pn} macht sich bereit · ${cat.i} ${cat.n}</p>`;
+  }
+  if(s.phase==='turn'){
+    h=`<div class="timer" id="timer">${tfmt(s.time)}</div>`+openB;
+    if(isP){
+      const others=s.open?s.teams.map((t,i)=>i!==s.cur?`<button style="background:${t.color}" onclick="pSend({t:'done',ok:true,by:${i}})">Team ${t.name} errät</button>`:'').join(''):'';
+      h+=`<p>${cat.i} ${cat.n}</p><div class="word">${esc(s.card)}</div><p><small>${cat.h}</small></p>`
+        +(s.cat===0?'<canvas id="cv" width="800" height="600"></canvas><br><button class="sec" onclick="pClear()">Zeichnung löschen</button><br>':'')
+        +`<button class="ok" onclick="pSend({t:'done',ok:true})">✓ ${s.open?'Mein Team errät':'Erraten'}</button>${others}`
+        +`<button class="no" onclick="pSend({t:'done',ok:false})">✗ Nicht erraten</button>`
+        +'<p><small>Auch nach Ablauf der Zeit kannst du noch „Erraten" wählen.</small></p>';
+    } else if(s.open||mine) h+=`<h2>Rate mit!</h2><p>${pn}: ${cat.i} ${cat.n}</p>`;
+    else h+=`<h2>Team ${team.name} rät</h2><p>${cat.i} ${cat.n}</p>`;
+  }
   if(s.phase==='result') h=resultHTML(s)+`<button class="big" onclick="pSend({t:'next'})">Weiter</button>`;
-  if(s.phase==='end') h=`<h2>🏆 Team ${s.teams[s.winner].name} gewinnt!</h2><p>Neues Spiel am iPad starten.</p>`;
-  app.innerHTML=head+scores(s)+`<div class="card">${h}</div>`;
+  if(s.phase==='end') h=`<h2>🏆 Team ${s.teams[s.winner].name} gewinnt!</h2>`+resultHTML(s)+'<p>Neues Spiel am iPad starten.</p>';
+  const card=`<div class="card" style="border-top:8px solid ${team.color}">${h}</div>`, bd=boardHTML(s);
+  // Alle sehen das Spielfeld. Beim Darsteller steht es während der Runde unten.
+  app.innerHTML=head+scores(s)+(isP&&s.phase==='turn'?card+bd:bd+card);
   setupDraw();
 }
 document.addEventListener('visibilitychange',()=>{
